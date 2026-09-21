@@ -79,8 +79,8 @@ export default class MainHandler {
 
     document.addEventListener('ff:init', (e) => {
       this.sendResponse(this.presets.total);
+      this.sendResponse(this.presets.disabling);
       if (window.location.search) {
-        this.sendResponse(this.presets.disabling);
         if (this.selected) {
           this.showSelectedValues();
         }
@@ -337,7 +337,8 @@ export default class MainHandler {
       const key = el.dataset[this.config.filterKey];
       if (data.filterValues && data.filterValues[key]) {
         const type = this.getElemType(el);
-        const values = data.filterValues[key]['values'] || [];
+        // DOM-значения строковые, даже если числовая колонка пришла из JSON числом.
+        const values = (data.filterValues[key]['values'] || []).map(String);
         switch (type) {
           // getElemType возвращает 'multiple' для <select multiple>, поэтому оба
           // случая обрабатываем вместе — иначе опции мультиселекта не дизейблятся.
