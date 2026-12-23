@@ -1,7 +1,7 @@
 export default function returnConfigs() {
     return {
         RangeSlider: {
-            pathToScripts: './modules/rangeslider.js?v=55736345876787845',
+            pathToScripts: './modules/rangeslider.js?v=2',
             jsPath: 'assets/components/flatfilters/js/web/libs/nouislider/nouislider.min.js',
             cssPath: 'assets/components/flatfilters/css/web/libs/nouislider/nouislider.css',
             formSelector: '[data-ff-form]',

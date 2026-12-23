@@ -118,6 +118,10 @@ export default class RangeSlider {
         if (typeof noUiSlider === 'undefined') return;
 
         const {min, max, startField, endField, start, end} = this.getItems(el.dataset[this.config.rangeKey]);
+        // Диапазон пришёл из адреса страницы — это выбор пользователя, а не границы по умолчанию.
+        if (new URLSearchParams(window.location.search).has(el.dataset[this.config.rangeKey])) {
+            el.dataset[this.config.touchedKey] = '1';
+        }
         noUiSlider.create(el, {
             start: [start, end],
             range: {
