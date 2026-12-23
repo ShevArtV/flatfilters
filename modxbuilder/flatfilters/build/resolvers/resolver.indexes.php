@@ -16,7 +16,12 @@ if ($transport->xpdo && in_array(
     $corePath = MODX_CORE_PATH . 'components/flatfilters/';
     require_once $corePath . 'classes/indextable.class.php';
     $modx->addPackage('flatfilters', $corePath . 'model/');
-    foreach (glob($corePath . 'model/flatfilters/{,mysql/}ffindex*.php', GLOB_BRACE) ?: [] as $file) {
+    // без GLOB_BRACE: в PHP на Alpine этой константы нет
+    $files = array_merge(
+        glob($corePath . 'model/flatfilters/ffindex*.php') ?: [],
+        glob($corePath . 'model/flatfilters/mysql/ffindex*.php') ?: []
+    );
+    foreach ($files as $file) {
         $id = preg_match('/^ffindex(\d+)\./', basename($file), $match) ? (int)$match[1] : 0;
         if ($id && !$modx->getCount('ffConfiguration', $id)) {
             @unlink($file);
