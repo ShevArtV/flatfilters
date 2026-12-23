@@ -102,29 +102,7 @@ if ($transport->xpdo) {
             break;
 
         case xPDOTransport::ACTION_UNINSTALL:
-            // таблицы индексов построены по конфигурациям: вместе с ними и удаляются
-            $prefix = $modx->getOption('table_prefix');
-            $ids = $modx->query("SELECT `id` FROM {$modx->getTableName('ffConfiguration')}");
-            foreach ($ids ? $ids->fetchAll(PDO::FETCH_COLUMN) : [] as $id) {
-                $modx->exec("DROP TABLE IF EXISTS `{$prefix}ff_indexes_" . (int)$id . '`');
-            }
-            $objects = [];
-            $schemaFile = MODX_CORE_PATH . 'components/flatfilters/model/schema/flatfilters.mysql.schema.xml';
-            if (is_file($schemaFile)) {
-                $schema = new SimpleXMLElement($schemaFile, 0, true);
-                if (isset($schema->object)) {
-                    foreach ($schema->object as $obj) {
-                        $objects[] = (string)$obj['class'];
-                    }
-                }
-                unset($schema);
-            }
-            foreach ($objects as $class) {
-                $table = $modx->getTableName($class);
-                $sql = "DROP TABLE  {$table}";
-                $stmt = $modx->prepare($sql);
-                $stmt->execute();
-            }
+            // конфигурации и индексы остаются в базе: после повторной установки каталог работает сразу
             break;
     }
 }
