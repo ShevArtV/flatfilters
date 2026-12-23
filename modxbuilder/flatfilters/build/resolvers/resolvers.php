@@ -1,6 +1,6 @@
 <?php
 // Модели индексов (ffIndex{id}) создаёт сам сайт: в архиве им не место.
-if (glob($this->config['source_core'] . 'model/flatfilters/{,mysql/}ffindex*', GLOB_BRACE)) {
+if (glob($this->config['source_core'] . 'model/flatfilters/ffindex*') || glob($this->config['source_core'] . 'model/flatfilters/mysql/ffindex*')) {
     throw new RuntimeException('В исходниках есть модели индексов ffIndex*: собирайте на чистом сайте без конфигураций.');
 }
 
