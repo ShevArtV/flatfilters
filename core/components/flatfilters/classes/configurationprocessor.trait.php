@@ -19,7 +19,6 @@ trait ffConfigurationProcessor
     public function initialize()
     {
         $this->modx->addPackage('flatfilters', MODX_CORE_PATH . 'components/flatfilters/model/');
-        $this->modx->lexicon->load('flatfilters:default');
         return parent::initialize();
     }
 

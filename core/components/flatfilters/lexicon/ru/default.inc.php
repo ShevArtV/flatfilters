@@ -94,6 +94,12 @@ $_lang['ff_status_indexing'] = 'Индексируется';
 $_lang['ff_status_complete'] = 'Проиндексировано';
 
 $_lang['ff_err_config_id'] = 'Конфигурация с ID = [[+configId]] не найдена.';
+$_lang['ff_configuration_err_ns'] = 'Не указана конфигурация.';
+$_lang['ff_configuration_err_nf'] = 'Конфигурация не найдена.';
+$_lang['ff_configuration_err_nfs'] = 'Конфигурация с ID = [[+id]] не найдена.';
+$_lang['ff_configuration_err_save'] = 'Не удалось сохранить конфигурацию.';
+$_lang['ff_configuration_err_remove'] = 'Не удалось удалить конфигурацию.';
+$_lang['ff_configuration_err_duplicate'] = 'Не удалось скопировать конфигурацию.';
 $_lang['ff_err_filters'] = 'Не заданы фильтры или в них есть недопустимое поле, тип или условие.';
 $_lang['ff_err_table'] = 'Не удалось создать или изменить таблицу индекса. Подробности — в журнале ошибок.';
 $_lang['ff_err_tpl'] = 'Неизвестный шаблон строки.';

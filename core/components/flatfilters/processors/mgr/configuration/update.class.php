@@ -7,6 +7,7 @@ class FlatFiltersConfigurationUpdateProcessor extends modObjectUpdateProcessor
     use ffConfigurationProcessor;
 
     public $classKey = 'ffConfiguration';
+    public $objectType = 'ff_configuration';
     protected $ffOldFilters = [];
 
     public function beforeSet()

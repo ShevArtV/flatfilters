@@ -7,6 +7,7 @@ class FlatFiltersConfigurationDuplicateProcessor extends modObjectDuplicateProce
     use ffConfigurationProcessor;
 
     public $classKey = 'ffConfiguration';
+    public $objectType = 'ff_configuration';
 
     public function beforeSave()
     {

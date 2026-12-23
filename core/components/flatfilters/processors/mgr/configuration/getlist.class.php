@@ -12,6 +12,12 @@ class FlatFiltersGetListProcessor extends modObjectGetListProcessor
         return ffAccess::VIEW;
     }
 
+    public function initialize()
+    {
+        $this->modx->addPackage('flatfilters', MODX_CORE_PATH . 'components/flatfilters/model/');
+        return parent::initialize();
+    }
+
     /** @var string $defaultSortField The default field to sort by */
     public $defaultSortField = 'id';
     /** @var boolean $checkListPermission If true and object is a modAccessibleObject, will check list permission */

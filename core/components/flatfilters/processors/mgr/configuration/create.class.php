@@ -7,6 +7,7 @@ class FlatFiltersConfigurationCreateProcessor extends modObjectCreateProcessor
     use ffConfigurationProcessor;
 
     public $classKey = 'ffConfiguration';
+    public $objectType = 'ff_configuration';
 
     public function beforeSet()
     {

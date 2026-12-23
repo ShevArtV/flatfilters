@@ -26,8 +26,14 @@ trait ffProcessorAccess
 {
     abstract protected function ffPermission(): string;
 
+    public function getLanguageTopics()
+    {
+        return ['flatfilters:default'];
+    }
+
     public function checkPermissions()
     {
+        $this->permission = $this->ffPermission();
         return ffAccess::allowed($this->modx, $this->ffPermission());
     }
 }
