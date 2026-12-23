@@ -1,7 +1,16 @@
 <?php
 
+require_once dirname(__DIR__, 3) . '/classes/access.class.php';
+
 class FlatFiltersConfigurationIndexingProcessor extends modProcessor
 {
+    use ffProcessorAccess;
+
+    protected function ffPermission(): string
+    {
+        return ffAccess::MANAGE;
+    }
+
 
     public function initialize()
     {

@@ -1,7 +1,16 @@
 <?php
 
+require_once dirname(__DIR__, 3) . '/classes/access.class.php';
+
 class FlatFiltersGetListProcessor extends modObjectGetListProcessor
 {
+    use ffProcessorAccess;
+
+    protected function ffPermission(): string
+    {
+        return ffAccess::VIEW;
+    }
+
     /** @var string $defaultSortField The default field to sort by */
     public $defaultSortField = 'id';
     /** @var boolean $checkListPermission If true and object is a modAccessibleObject, will check list permission */

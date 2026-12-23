@@ -1,5 +1,5 @@
 <?php
-$configId = (int) $_REQUEST['configId'];
+$configId = (int)($_REQUEST['configId'] ?? 0);
 
 if(!$configId || !($config = $modx->getObject('ffConfiguration', $configId))){
     return $modx->lexicon('ff_err_config_id', ['configId' => $configId]);
@@ -7,15 +7,14 @@ if(!$configId || !($config = $modx->getObject('ffConfiguration', $configId))){
 $scriptProperties = $_SESSION['flatfilters'][$configId]['properties'] ?: [];
 $FF = $modx->getService('flatfilters','FlatFilters', MODX_CORE_PATH . 'components/flatfilters/');
 $configData = $config->toArray();
-$scriptProperties['limit'] = isset($_REQUEST['limit']) ? (int)$_REQUEST['limit'] : $scriptProperties['limit'];
+$scriptProperties['limit'] = isset($_REQUEST['limit']) && is_scalar($_REQUEST['limit']) ? (int)$_REQUEST['limit'] : $scriptProperties['limit'];
 $scriptProperties['upd'] = $_REQUEST['upd'];
 $configData['scriptProperties'] = $scriptProperties;
 if(!$Filtering = $FF->loadClass($configData, 'filtering')){
     return false;
 }
 
-$headers = getallheaders();
-$preset = $headers['x-sipreset'];
+$preset = $_SERVER['HTTP_X_SIPRESET'] ?? '';
 $presetName = $modx->getOption('ff_preset_name', '', 'flatfilters');
 
 if($preset === $FF->presets['disabling'] && !$scriptProperties['noDisabled']){

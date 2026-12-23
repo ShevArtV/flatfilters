@@ -4,6 +4,18 @@ require_once 'filteringresources.class.php';
 
 class FilteringProducts extends FilteringResources
 {
+    /** Настройка ff_stock_field — поле товара с остатком; задана — показываем только то, что в наличии. */
+    protected function getVisibilitySQL(): string
+    {
+        $sql = parent::getVisibilitySQL();
+        $field = (string)$this->modx->getOption('ff_stock_field', null, '');
+        if ($field === '' || !in_array($field, $this->getTableColumns($this->tablePrefix . 'ms2_products'), true)) {
+            return $sql;
+        }
+        $stock = 'SELECT `id` FROM ' . $this->modx->getTableName('msProductData') . " WHERE `{$field}` > 0";
+        return $sql ? "{$sql} AND `id` IN ({$stock})" : $stock;
+    }
+
     protected function getOutputSQL(string $rids): string
     {
         $productTableName = $this->modx->getTableName('msProductData');

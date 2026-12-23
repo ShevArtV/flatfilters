@@ -2,6 +2,9 @@
 
 require_once 'filteringinterface.class.php';
 require_once MODX_CORE_PATH . 'components/flatfilters/ffLogger.class.php';
+require_once dirname(__DIR__, 2) . '/classes/request.class.php';
+require_once dirname(__DIR__, 2) . '/classes/html.class.php';
+require_once dirname(__DIR__, 2) . '/classes/privatefields.class.php';
 
 class FilteringResources implements FilteringInterface
 {
@@ -23,6 +26,7 @@ class FilteringResources implements FilteringInterface
     protected int $total = 0;
     protected int $limit;
     protected int $offset;
+    protected int $page = 1;
     /** @var ffLogger */
     protected $logger;
 
@@ -54,12 +58,13 @@ class FilteringResources implements FilteringInterface
 
     protected function prepareFilters(): void
     {
-        if (!empty($_REQUEST['sortby'])) {
-            $sortby = explode('|', $_REQUEST['sortby']);
-            if (is_string($this->properties['sortby'])) {
+        $request = new ffRequest($this->modx, $_REQUEST);
+        $this->limit = $request->limit($this->limit);
+        if ($sort = $request->sort()) {
+            if (is_string($this->properties['sortby'] ?? null)) {
                 $this->properties['sortby'] = json_decode($this->properties['sortby'], true) ?: [];
             }
-            $this->properties['sortby'] = array_merge([$sortby[0] => $sortby[1]], $this->properties['sortby'] ?? []);
+            $this->properties['sortby'] = array_merge($sort, $this->properties['sortby'] ?? []);
         }
 
         if (!empty($this->excludeFilters)) {
@@ -70,60 +75,39 @@ class FilteringResources implements FilteringInterface
 
         $filtersKeys = array_keys($this->filters);
         $pageKeyPrefix = $this->properties['pagination'] ?: '';
-        $this->page = (int)$this->modx->getOption($pageKeyPrefix . 'page', $_REQUEST, 1);
-        $this->offset = ($this->page - 1) >= 1 ? (($this->page - 1) * $this->limit) : 0;
+        $this->page = $request->page($pageKeyPrefix . 'page');
+        $this->offset = ($this->page - 1) * $this->limit;
 
-        /*   $e = new \Exception;
-           $this->modx->log(1, print_r($_REQUEST, 1));
-           $this->modx->log(1, print_r($e->getTraceAsString(), 1));*/
-        if ($filtersKeys) {
-            foreach ($filtersKeys as $key) {
-                $value = $this->modx->getOption($key, $_REQUEST, false);
-                if ($value) {
-                    $this->values[$key] = $value;
-                    if ($this->filters[$key]['filter_type'] === 'multiple' || $this->filters[$key]['filter_type'] === 'numrange') {
-                        $this->values[$key] = !is_array($value) ? explode(',', $value) : $value;
-                    } elseif (is_array($value)) {
-                        /* Разметка name="key[]" (штатный чанк ffcheckboxgroup) — это
-                           множественный выбор, а тип фильтра в конфигурации говорит об
-                           одиночном. Раньше массив уходил в условие «= :key» и выдача
-                           молча становилась пустой: GET «key=1,2» работал, AJAX той же
-                           формы — нет. Приводим к списку и предупреждаем в логе. */
-                        $normalized = array_values(array_filter(
-                            $value,
-                            function ($v) { return $v !== '' && $v !== null; }
-                        ));
-                        if (!$normalized) {
-                            unset($this->values[$key]);
-                            continue;
-                        }
-                        $this->values[$key] = $normalized;
-                        $this->logger->write(
-                            "Фильтр «{$key}»: из запроса пришёл массив, а тип фильтра не «multiple». "
-                            . 'Значения приведены к списку (IN); проверьте тип фильтра в конфигурации.',
-                            [
-                                'configId' => $this->configData['id'] ?? null,
-                                'key' => $key,
-                                'filter_type' => $this->filters[$key]['filter_type'] ?? null,
-                                'values' => $normalized,
-                            ],
-                            'warning',
-                            'filter'
-                        );
-                    }
-                    if ($this->filters[$key]['filter_type'] === 'numrange') {
-                        $start = explode('.', $this->values[$key][0]);
-                        if ((int)$start[1] === 0) {
-                            $this->values[$key][0] = (int)$start[0];
-                        }
-                        $end = explode('.', $this->values[$key][1]);
-                        if ((int)$end[1] === 0) {
-                            $this->values[$key][1] = (int)$end[0];
-                        }
-                    }
-                    //$this->modx->log(1, print_r([$this->values[$key], $this->filters[$key]['filter_type']], 1));
+        foreach ($filtersKeys as $key) {
+            $type = $this->filters[$key]['filter_type'] ?? '';
+            $isList = in_array($type, ['multiple', 'numrange'], true);
+            $value = $request->value((string)$key, $isList);
+            if (is_array($value) && !$isList) {
+                /* Разметка name="key[]" (штатный чанк ffcheckboxgroup) — это множественный
+                   выбор, а тип фильтра в конфигурации говорит об одиночном: приводим к списку. */
+                $value = array_values(array_filter($value, function ($v) {
+                    return $v !== '';
+                }));
+                if ($value && strpos($type, 'range') === false) {
+                    $this->logger->write(
+                        "Фильтр «{$key}»: из запроса пришёл массив, а тип фильтра не «multiple». "
+                        . 'Значения приведены к списку (IN); проверьте тип фильтра в конфигурации.',
+                        ['configId' => $this->configData['id'] ?? null, 'key' => $key, 'filter_type' => $type],
+                        'warning',
+                        'filter'
+                    );
                 }
             }
+            if (!$value) {
+                continue;
+            }
+            if ($type === 'numrange') {
+                $value = [
+                    is_numeric($value[0] ?? null) ? $value[0] + 0 : -PHP_INT_MAX,
+                    is_numeric($value[1] ?? null) ? $value[1] + 0 : PHP_INT_MAX,
+                ];
+            }
+            $this->values[$key] = $value;
         }
     }
 
@@ -148,8 +132,11 @@ class FilteringResources implements FilteringInterface
         );
         $getDisabled = 0;
         $rids = $_SESSION['flatfilters'][$this->configData['id']]['rids'];
-        if (!$rids || $_SESSION['flatfilters'][$this->configData['id']]['hash'] !== $hash || $upd) {
-            $this->offset = 0;
+        $sameQuery = ($_SESSION['flatfilters'][$this->configData['id']]['hash'] ?? null) === $hash && !$upd;
+        if (!$rids || !$sameQuery) {
+            if (!$sameQuery || empty($_SESSION['flatfilters'][$this->configData['id']]['ridsSkipped'])) {
+                $this->offset = 0;
+            }
             $rids = $this->filter();
 
             $this->modx->invokeEvent('ffOnAfterFilter', [
@@ -162,8 +149,11 @@ class FilteringResources implements FilteringInterface
                 $_SESSION['flatfilters'][$this->configData['id']][$this->totalVar] = count($ids);
             }
             $_SESSION['flatfilters'][$this->configData['id']]['hash'] = $hash;
-            $_SESSION['flatfilters'][$this->configData['id']]['rids'] = $rids;
-            $getDisabled = $this->properties['noDisabled'] ? 0 : 1;
+            // большой список id в сессию не кладём: следующая страница посчитает его заново
+            $skip = substr_count((string)$rids, ',') >= ffRequest::setting($this->modx, 'ff_session_max_ids', 20000);
+            $_SESSION['flatfilters'][$this->configData['id']]['rids'] = $skip ? '' : $rids;
+            $_SESSION['flatfilters'][$this->configData['id']]['ridsSkipped'] = $skip;
+            $getDisabled = $sameQuery || $this->properties['noDisabled'] ? 0 : 1;
         }
 
         if ($rids) {
@@ -197,7 +187,7 @@ class FilteringResources implements FilteringInterface
 
     protected function getFilterSql(): string
     {
-        $sql = "SELECT SQL_CALC_FOUND_ROWS `rid` FROM {$this->tableName} ";
+        $sql = "SELECT `rid` FROM {$this->tableName} ";
 
         $conditions = [];
         foreach ($this->filters as $key => $data) {
@@ -218,8 +208,28 @@ class FilteringResources implements FilteringInterface
             $sql .= ' WHERE ' . implode(' AND ', $conditions);
         }
 
+        if ($visible = $this->getVisibilitySQL()) {
+            $sql .= (empty($conditions) ? ' WHERE ' : ' AND ') . "`rid` IN ({$visible})";
+        }
+
         $sql .= " GROUP BY `rid`";
 
+        return $sql;
+    }
+
+    /**
+     * Подзапрос id, которые сейчас можно показывать. Индекс обновляется событиями, а импорт
+     * и прямые правки базы идут мимо них — снятое с публикации отсекается при отборе.
+     */
+    protected function getVisibilitySQL(): string
+    {
+        if (!$this->modx->getOption('ff_check_published', null, true)) {
+            return '';
+        }
+        $sql = 'SELECT `id` FROM ' . $this->modx->getTableName('modResource') . ' WHERE `published` = 1 AND `deleted` = 0';
+        if ($this->modx->getOption('ff_check_context', null, false) && $this->modx->context) {
+            $sql .= ' AND `context_key` = ' . $this->modx->quote($this->modx->context->get('key'));
+        }
         return $sql;
     }
 
@@ -228,8 +238,9 @@ class FilteringResources implements FilteringInterface
         $sign = $this->getCompareSign($key, $type, $value);
 
         $keyStr = "`{$key}`";
-        if (in_array($type, ['number', 'numrange'])) {
-            $keyStr = "CAST(`{$key}` AS DECIMAL)";
+        if (in_array($type, ['number', 'numrange'])
+            && !in_array($this->filters[$key]['field_type'] ?? '', ['int', 'decimal', 'tinyint', 'timestamp'], true)) {
+            $keyStr = "CAST(`{$key}` AS DECIMAL(20,6))";
         }
 
         switch ($sign) {
@@ -283,6 +294,7 @@ class FilteringResources implements FilteringInterface
         $sign = '=';
         if (!empty($this->defaultFilters[$key])) {
             $sign = $this->defaultFilters[$key]['sign'] ?? '=';
+            $sign = in_array($sign, ffFilterSchema::SIGNS, true) ? $sign : (ffFilterSchema::SIGNS[$sign] ?? '=');
         } else {
             if (strpos($type, 'range') !== false) {
                 $sign = 'BETWEEN';
@@ -468,10 +480,13 @@ class FilteringResources implements FilteringInterface
         }
 
         $output = [];
-        $defaultFilterKeys = $this->defaultFilters ? array_keys($this->defaultFilters) : [];
+        $defaultFilterKeys = array_merge(
+            array_map('strval', array_keys($this->defaultFilters)),
+            ffPrivateFields::hidden($this->modx, (string)$this->configData['type'], array_keys($this->filters))
+        );
 
         foreach ($this->filters as $key => $value) {
-            if (in_array($key, $defaultFilterKeys)) {
+            if (in_array((string)$key, $defaultFilterKeys, true)) {
                 continue;
             }
             // Фасет «excluding self»: доступные значения фильтра считаем по СТРОКАМ
@@ -519,7 +534,7 @@ class FilteringResources implements FilteringInterface
 
     protected function getFacetConfigHash(): string
     {
-        return md5(($this->configData['filters'] ?? '') . '|' . ($this->configData['default_filters'] ?? ''));
+        return md5($this->modx->getOption('ff_private_fields', null, ffPrivateFields::DEFAULTS) . '|' . ($this->configData['filters'] ?? '') . '|' . ($this->configData['default_filters'] ?? ''));
     }
 
     protected function getFacetCache(): ?array
@@ -606,11 +621,18 @@ class FilteringResources implements FilteringInterface
                 $item['key'] = $key;
                 $item['options'] = '';
                 $item['props'] = $scriptProperties;
+                $item += $this->getCurrentForForm((string)$key, $item);
                 if (is_array($item['values'])) {
                     $chunk = $scriptProperties["{$key}TplRow"] ?? $scriptProperties["defaultTplRow"];
                     if ($chunk) {
                         foreach ($item['values'] as $idx => $value) {
-                            $params = array_merge($scriptProperties, ['key' => $key, 'value' => $value, 'idx' => $idx]);
+                            $params = array_merge($scriptProperties, [
+                                'key' => $key,
+                                'value' => $value,
+                                'valueHtml' => ffHtml::escape($value),
+                                'selected' => in_array((string)$value, $item['current'], true),
+                                'idx' => $idx,
+                            ]);
                             $item['options'] .= $this->pdoTools->parseChunk($chunk, $params);
                         }
                     }
@@ -626,6 +648,18 @@ class FilteringResources implements FilteringInterface
 
         $output = array_merge($scriptProperties, $output);
         return $scriptProperties['wrapper'] ? $this->pdoTools->parseChunk($scriptProperties['wrapper'], $output) : $output;
+    }
+
+    /** Текущее значение фильтра из запроса — для отметок и полей формы, уже экранированное для HTML. */
+    protected function getCurrentForForm(string $key, array $item): array
+    {
+        $value = (new ffRequest($this->modx, $_GET))->value($key, true) ?: [];
+        return [
+            'current' => $value,
+            'currentHtml' => ffHtml::escape(implode(',', $value)),
+            'startHtml' => ffHtml::escape(is_numeric($value[0] ?? null) ? $value[0] : ($item['min'] ?? '')),
+            'endHtml' => ffHtml::escape(is_numeric($value[1] ?? null) ? $value[1] : ($item['max'] ?? '')),
+        ];
     }
 
     protected function getNoRangeValues($where, $key, $value, $output): array

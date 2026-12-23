@@ -1,12 +1,11 @@
 {if $value != '0'}
     {switch $key}
     {case 'parent'}
-    {set $caption = ($value | resource: 'pagetitle')}
+    {set $caption = ($value | resource: 'pagetitle' | escape)}
     {case 'vendor'}
-    {set $caption = ($value | vendor: 'name')}
+    {set $caption = ($value | vendor: 'name' | escape)}
     {default}
-    {set $caption = $value}
+    {set $caption = $valueHtml}
     {/switch}
-    {set $values = $.get[$key] | split: ','}
-    <option value="{$value}" {($value in list $values) ? 'selected' : ''}>{$caption}</option>
+    <option value="{$valueHtml}" {$selected ? 'selected' : ''}>{$caption}</option>
 {/if}

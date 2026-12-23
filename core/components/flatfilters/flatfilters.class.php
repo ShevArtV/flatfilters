@@ -432,6 +432,10 @@ class FlatFilters
         $params['filtersHash'] = $_SESSION['flatfilters'][$params['configId']]['hash'];
         $params['upd'] = (bool)$_REQUEST['upd'];
         $params['offset'] = 0;
+        if (isset($_REQUEST['limit'], $params['limit'])) {
+            require_once __DIR__ . '/classes/request.class.php';
+            $params['limit'] = (new ffRequest($this->modx, $_REQUEST))->limit((int)$params['limit']);
+        }
         return $params;
     }
 

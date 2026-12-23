@@ -1,60 +1,21 @@
 <?php
 
-require_once MODX_CORE_PATH . 'components/flatfilters/tools/modxbuilder.class.php';
+require_once dirname(__DIR__, 3) . '/classes/configurationprocessor.trait.php';
 
 class FlatFiltersConfigurationRemoveProcessor extends modObjectRemoveProcessor
 {
+    use ffConfigurationProcessor;
+
     public $classKey = 'ffConfiguration';
 
-    /**
-     * {@inheritDoc}
-     * @return boolean
-     */
-    public function initialize()
+    public function afterRemove()
     {
-        $corePath = MODX_CORE_PATH . 'components/flatfilters/';
-
-        $this->config = array(
-            'corePath' => $corePath,
-            'modelPath' => $corePath . 'model/',
-            'templatesPath' => $corePath . 'templates/',
-        );
-
-        $this->modxBuilder = new modxBuilder($this->modx);
-
-        $this->tablePrefix = $this->modx->getOption('table_prefix', '', 'modx_');
-        $this->modx->addPackage('flatfilters', $this->config['modelPath']);
-
-        $this->modx->lexicon->load('flatfilters:default');
-
-        return parent::initialize();
-    }
-
-    /**
-     * Can contain post-removal logic.
-     * @return bool
-     */
-    public function beforeRemove()
-    {
-        $this->dropTable();
-        $this->removeConfigResources();
-        $this->modxBuilder->writeSchema(true, true, false);
-        $this->modxBuilder->parseSchema();
-        return !$this->hasErrors();
-    }
-
-    private function dropTable()
-    {
-        $tableName = $this->modx->getTableName("ffIndex{$this->object->get('id')}");
-        $sql = "DROP TABLE {$tableName}";
-        $this->modx->exec($sql);
-    }
-
-    private function removeConfigResources()
-    {
-        $tableName = $this->modx->getTableName("ffConfigResource");
-        $sql = "DELETE FROM {$tableName} WHERE `config_id` = {$this->object->get('id')}";
-        $this->modx->exec($sql);
+        $id = (int)$this->object->get('id');
+        $this->modx->exec('DELETE FROM ' . $this->modx->getTableName('ffConfigResource') . " WHERE `config_id` = {$id}");
+        $table = new ffIndexTable($this->modx, $id);
+        $table->drop();
+        $table->rebuildModel();
+        return true;
     }
 
     public function cleanup()
