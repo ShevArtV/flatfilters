@@ -455,14 +455,14 @@ class FlatFilters
         if ($getDisabled) {
             $_REQUEST['resultShowMethod'] = 'insert';
         }
-        $params[$result['resourcesProp']] = $result['ids'] ?: 9999999999999;
+        $params[$result['resourcesProp']] = ($result['ids'] ?? '') ?: 9999999999999;
         // msProducts (miniShop2) не понимает FIELD-сортировку (даёт пустую выдачу),
         // но принимает sortby по колонкам. Порядок уже задан getOutputIds (ORDER BY),
         // а msProducts досортировывает тем же ключом — согласованно. Ключ фильтруется
         // в getSortby (whitelist), так что инъекции в нашей выборке нет.
-        $params['sortby'] = $result['sortby'] ?: [];
+        $params['sortby'] = ($result['sortby'] ?? null) ?: [];
         $params['filtersHash'] = $_SESSION['flatfilters'][$params['configId']]['hash'];
-        $params['upd'] = (bool)$_REQUEST['upd'];
+        $params['upd'] = !empty($_REQUEST['upd']);
         $params['offset'] = 0;
         if (isset($_REQUEST['limit'], $params['limit'])) {
             require_once __DIR__ . '/classes/request.class.php';
@@ -487,7 +487,7 @@ class FlatFilters
         }
 
         $params['presetName'] = $this->modx->getOption('ff_preset_name', '', 'flatfilters');
-        $params['upd'] = $_REQUEST['upd'];
+        $params['upd'] = $_REQUEST['upd'] ?? null;
         $configData = $config->toArray();
         $configData['scriptProperties'] = $params;
         $FF = $this->modx->getService('flatfilters', 'FlatFilters', MODX_CORE_PATH . 'components/flatfilters/');

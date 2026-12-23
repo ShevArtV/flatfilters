@@ -8,6 +8,10 @@
 - Значения из адреса страницы экранируются в форме, чанках и блоке выбранных фильтров.
   Чанки, скопированные на сайт, обновите по образцу: tpl.ffDateRange, tpl.ffRange,
   tpl.ffCheckboxGroup, tpl.ffOption (плейсхолдеры valueHtml, currentHtml, startHtml, endHtml).
+- Сортировка: неизвестный ключ из адреса не передаётся в сниппет вывода; заработала
+  сортировка по полям ресурса (Resource.publishedon и другим).
+- Номер страницы в шаблоне каталога выводите плейсхолдером ('filters.currentPage' |
+  placeholder), а не значением из адреса.
 - Новые настройки-пределы: ff_max_limit, ff_max_page, ff_max_values, ff_session_max_ids,
   ff_max_combinations. limit, заданный в вызове сниппета, не ограничивается.
 - ff_private_fields: личные поля пользователей не выводятся в форму и ответ сервера.

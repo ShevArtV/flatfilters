@@ -47,11 +47,11 @@ class FilteringResources implements FilteringInterface
         $this->tableName = $this->modx->getTableName('ffIndex' . $this->configData['id']) ?: '';
         $this->configData['scriptProperties']['parents'] = $this->configData['parents'] ?: 0;
         $this->properties = $this->configData['scriptProperties'];
-        $this->excludeFilters = $this->properties['excludeFilters'] ? explode(',', $this->properties['excludeFilters']) : [];
+        $this->excludeFilters = !empty($this->properties['excludeFilters']) ? explode(',', $this->properties['excludeFilters']) : [];
         $this->filters = json_decode($this->configData['filters'], true) ?: [];
         $this->defaultFilters = json_decode($this->configData['default_filters'], true) ?: [];
         $this->limit = (int)$this->modx->getOption('limit', $this->properties, 10);
-        $this->totalVar = $this->properties['totalVar'] ?: 'total';
+        $this->totalVar = ($this->properties['totalVar'] ?? '') ?: 'total';
 
         $this->prepareFilters();
     }
@@ -60,7 +60,7 @@ class FilteringResources implements FilteringInterface
     {
         $request = new ffRequest($this->modx, $_REQUEST);
         $this->limit = $request->limit($this->limit);
-        if ($sort = $request->sort()) {
+        if ($sort = $this->allowedSort($request->sort())) {
             if (is_string($this->properties['sortby'] ?? null)) {
                 $this->properties['sortby'] = json_decode($this->properties['sortby'], true) ?: [];
             }
@@ -74,7 +74,7 @@ class FilteringResources implements FilteringInterface
         }
 
         $filtersKeys = array_keys($this->filters);
-        $pageKeyPrefix = $this->properties['pagination'] ?: '';
+        $pageKeyPrefix = $this->properties['pagination'] ?? '';
         $this->page = $request->page($pageKeyPrefix . 'page');
         $this->offset = ($this->page - 1) * $this->limit;
 
@@ -115,7 +115,7 @@ class FilteringResources implements FilteringInterface
     {
         $time_start = microtime(true);
         $output = [];
-        $output['html'] = $_SESSION['flatfilters'][$this->configData['id']]['html'];
+        $output['html'] = $_SESSION['flatfilters'][$this->configData['id']]['html'] ?? '';
 
         $this->modx->invokeEvent('ffOnBeforeFilter', [
             'configData' => $this->configData,
@@ -131,7 +131,7 @@ class FilteringResources implements FilteringInterface
             $this->properties
         );
         $getDisabled = 0;
-        $rids = $_SESSION['flatfilters'][$this->configData['id']]['rids'];
+        $rids = $_SESSION['flatfilters'][$this->configData['id']]['rids'] ?? '';
         $sameQuery = ($_SESSION['flatfilters'][$this->configData['id']]['hash'] ?? null) === $hash && !$upd;
         // список не поместился в сессию: это продолжение той же выборки, а не новая
         $resume = $sameQuery && !empty($_SESSION['flatfilters'][$this->configData['id']]['ridsSkipped']);
@@ -164,7 +164,7 @@ class FilteringResources implements FilteringInterface
 
         $time_end = microtime(true);
         $output['resourcesProp'] = $this->resourcesProp;
-        $output['sortby'] = $this->properties['sortby'];
+        $output['sortby'] = $this->outputSort();
         $_SESSION['flatfilters'][$this->configData['id']]['totalVar'] = $this->totalVar;
         $_SESSION['flatfilters'][$this->configData['id']]['totalTime'] = sprintf('TOTAL TIME %f sec.', $time_end - $time_start);
         $_SESSION['flatfilters'][$this->configData['id']]['getDisabled'] = $getDisabled;
@@ -205,7 +205,7 @@ class FilteringResources implements FilteringInterface
             'configData' => $this->configData,
             'FlatFilters' => $this
         ]);
-        $conditions = is_array($this->modx->event->returnedValues['conditions']) ? $this->modx->event->returnedValues['conditions'] : $conditions;
+        $conditions = is_array($this->modx->event->returnedValues['conditions'] ?? null) ? $this->modx->event->returnedValues['conditions'] : $conditions;
         if (!empty($conditions)) {
             $sql .= ' WHERE ' . implode(' AND ', $conditions);
         }
@@ -399,6 +399,32 @@ class FilteringResources implements FilteringInterface
         ];
     }
 
+    /** Сортировка из запроса уходит и в сниппет вывода, поэтому неизвестные ключи отбрасываем сразу. */
+    protected function allowedSort(array $sort): array
+    {
+        $sort = $sort ? array_intersect_key($sort, array_flip($this->getAllowedSortKeys())) : [];
+        return array_map([$this, 'normalizeDirection'], $sort);
+    }
+
+    /**
+     * Сортировка для сниппета вывода. Псевдоним Resource и колонки индекса ему неизвестны:
+     * отдаём пустую — pdoTools выведет товары в порядке id, а он уже отсортирован.
+     */
+    protected function outputSort()
+    {
+        $sort = $this->properties['sortby'] ?? [];
+        if (!is_array($sort)) {
+            return $sort;
+        }
+        $own = array_intersect(array_keys($sort), $this->getAllowedSortKeys());
+        foreach ($own as $key) {
+            if ($key !== 'id' && strpos($key, 'Data.') !== 0) {
+                return [];
+            }
+        }
+        return $sort;
+    }
+
     protected function normalizeDirection($dir): string
     {
         $up = is_string($dir) ? strtoupper($dir) : '';
@@ -509,7 +535,7 @@ class FilteringResources implements FilteringInterface
             'output' => $output,
             'FlatFilters' => $this
         ]);
-        $output = is_array($this->modx->event->returnedValues['output']) ? $this->modx->event->returnedValues['output'] : $output;
+        $output = is_array($this->modx->event->returnedValues['output'] ?? null) ? $this->modx->event->returnedValues['output'] : $output;
 
         $_SESSION['flatfilters'][$this->configData['id']]['properties']['all_ranges'] = $output;
 
@@ -611,7 +637,7 @@ class FilteringResources implements FilteringInterface
             'conditions' => $conditions,
             'FlatFilters' => $this
         ]);
-        $conditions = is_array($this->modx->event->returnedValues['conditions']) ? $this->modx->event->returnedValues['conditions'] : $conditions;
+        $conditions = is_array($this->modx->event->returnedValues['conditions'] ?? null) ? $this->modx->event->returnedValues['conditions'] : $conditions;
 
         return $conditions ? implode(' AND ', $conditions) : '';
     }
@@ -624,7 +650,7 @@ class FilteringResources implements FilteringInterface
                 $item['options'] = '';
                 $item['props'] = $scriptProperties;
                 $item += $this->getCurrentForForm((string)$key, $item);
-                if (is_array($item['values'])) {
+                if (is_array($item['values'] ?? null)) {
                     $chunk = $scriptProperties["{$key}TplRow"] ?? $scriptProperties["defaultTplRow"];
                     if ($chunk) {
                         foreach ($item['values'] as $idx => $value) {
@@ -644,7 +670,7 @@ class FilteringResources implements FilteringInterface
                     continue;
                 }
                 $item = array_merge($scriptProperties, $item);
-                $output['filters'] .= $this->pdoTools->parseChunk($chunk, $item);
+                $output['filters'] = ($output['filters'] ?? '') . $this->pdoTools->parseChunk($chunk, $item);
             }
         }
 
