@@ -1,46 +1,59 @@
 <?php
-$FF = $modx->getService('flatfilters', 'Flatfilters', MODX_CORE_PATH . 'components/flatfilters/');
+$FF = $modx->getService('flatfilters', 'FlatFilters', MODX_CORE_PATH . 'components/flatfilters/');
 
 switch ($modx->event->name) {
     case 'OnGetFormParams':
-        if ($presetName === $FF->presets['disabling'] || $presetName === $FF->presets['total']) {
+        if ($presetName && in_array($presetName, [$FF->presets['disabling'] ?? '', $FF->presets['total'] ?? ''], true)) {
             $SendIt->pluginParams = $FF->getFormParams();
         }
         break;
     case 'OnBeforePageRender':
-        if($SendIt->params['configId']){
+        if (!empty($SendIt->params['configId'])) {
             $SendIt->params = $FF->setPaginationParams($SendIt->params);
         }
         break;
     case 'OnBeforeReturnResponse':
-        if($SendIt->params['configId']){
+        if (!empty($SendIt->params['configId'])) {
             $SendIt->params = $FF->setResponseParams($SendIt->params);
         }
         break;
     case 'OnDocFormSave':
     case 'OnResourceUndelete':
-        $FF->removeResourceIndex($id);
-        if ($resource->get('published') && !$resource->get('deleted')) {
-            $FF->indexingDocument($resource);
+    case 'OnDocPublished':
+        $FF->reindexResource((int)$id);
+        break;
+
+    case 'OnResourceDelete':
+    case 'OnDocUnPublished':
+        $FF->removeResourceIndex((int)$id);
+        break;
+
+    case 'OnEmptyTrash':
+        foreach ((array)$ids as $removedId) {
+            $FF->removeResourceIndex((int)$removedId);
+        }
+        break;
+
+    case 'OnResourceAutoPublish':
+        foreach (['published_resources', 'unpublished_resources'] as $list) {
+            foreach ($results[$list] ?? [] as $item) {
+                $FF->reindexResource((int)$item['id']);
+            }
         }
         break;
 
     case 'OnUserSave':
     case 'OnUserRemoveFromGroup':
-        if($user){
-            $FF->removeResourceIndex($user->get('id'));
+        if ($user) {
+            $FF->removeResourceIndex((int)$user->get('id'), true);
             $FF->indexingUser($user);
         }
         break;
 
     case 'OnUserRemove':
-        if($user){
-            $FF->removeResourceIndex($user->get('id'));
+        if ($user) {
+            $FF->removeResourceIndex((int)$user->get('id'), true);
         }
-        break;
-
-    case 'OnResourceDelete':
-        $FF->removeResourceIndex($id);
         break;
 
     case 'OnLoadWebDocument':

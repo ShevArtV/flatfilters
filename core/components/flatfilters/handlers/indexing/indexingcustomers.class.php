@@ -26,9 +26,9 @@ class IndexingCustomers extends IndexingResources
 
     protected function addGroupConditions(array $groups, xPDOQuery_mysql $query): xPDOQuery_mysql
     {
-        $query->andCondition(['primary_group:IN' => $groups]);
-        $groups = implode(', ', $groups);
-        $query->orCondition("`id` IN (SELECT `member` FROM `{$this->tablePrefix}member_groups` WHERE `user_group` IN ({$groups}))");
+        $groups = implode(', ', array_map('intval', $groups));
+        $query->andCondition("(`primary_group` IN ({$groups}) OR `modUser`.`id` IN "
+            . "(SELECT `member` FROM `{$this->tablePrefix}member_groups` WHERE `user_group` IN ({$groups})))");
         return $query;
     }
 

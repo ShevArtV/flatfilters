@@ -185,12 +185,19 @@ class FlatFilters
         return $output;
     }
 
+    /** @return int[] */
+    protected function getAllowedTpls(): array
+    {
+        return array_values(array_filter(array_map('intval', explode(',', (string)$this->tpls))));
+    }
+
     public function getTVsKeys(): array
     {
         $output = [];
         $q = $this->modx->newQuery('modTemplateVar');
-        if ($this->tpls) {
-            $q->where("id IN (SELECT tmplvarid FROM modx_site_tmplvar_templates WHERE templateid IN ({$this->tpls}))");
+        if ($this->getAllowedTpls()) {
+            $tpls = implode(',', $this->getAllowedTpls());
+            $q->where("id IN (SELECT tmplvarid FROM {$this->modx->getTableName('modTemplateVarTemplate')} WHERE templateid IN ({$tpls}))");
         }
         $q->prepare();
         $tvs = $this->modx->getIterator('modTemplateVar', $q);
@@ -202,7 +209,8 @@ class FlatFilters
                     'caption' => $this->modx->lexicon("ff_frontend_{$tv['name']}"),
                 ];
             } else {
-                if ($tv['input_properties']['configs']) {
+                $formtabs = [];
+                if (!empty($tv['input_properties']['configs'])) {
                     if ($config = $this->modx->getObject('migxConfig', ['name' => $tv['input_properties']['configs']])) {
                         $formtabs = json_decode($config->get('formtabs'), true);
                     }
@@ -210,7 +218,7 @@ class FlatFilters
                     $formtabs = json_decode($tv['input_properties']['formtabs'], true);
                 }
 
-                $migxKeys = $formtabs[0]['fields'] ? $this->getMIGXKeys($formtabs[0]['fields'], $tv['name']) : [];
+                $migxKeys = !empty($formtabs[0]['fields']) ? $this->getMIGXKeys($formtabs[0]['fields'], $tv['name']) : [];
                 $output = array_merge($output, $migxKeys);
             }
         }
@@ -232,7 +240,21 @@ class FlatFilters
         return $output;
     }
 
-    public function removeResourceIndex(int $id)
+    /** Пересчитывает ресурс по текущему состоянию в базе: снятый или удалённый из индекса уходит. */
+    public function reindexResource(int $id): void
+    {
+        $this->removeResourceIndex($id);
+        $resource = $id ? $this->modx->getObject('modResource', $id) : null;
+        if ($resource && $resource->get('published') && !$resource->get('deleted')) {
+            $this->indexingDocument($resource);
+        }
+    }
+
+    /**
+     * Убирает запись из индекса. Номера ресурсов и пользователей пересекаются,
+     * поэтому чистятся только конфигурации своих типов.
+     */
+    public function removeResourceIndex(int $id, bool $isUser = false): void
     {
         if ($id === 0) {
             return;
@@ -241,10 +263,12 @@ class FlatFilters
         $crTableName = $this->modx->getTableName('ffConfigResource');
         $q = $this->modx->newQuery('ffConfiguration');
         $q->where("`id` IN (SELECT `config_id` FROM {$crTableName} WHERE `resource_id` = {$id})");
-        $q->prepare();
+        $q->where(['type:' . ($isUser ? 'IN' : 'NOT IN') => $this->userTypes]);
         $configs = $this->modx->getIterator('ffConfiguration', $q);
 
+        $configIds = [];
         foreach ($configs as $config) {
+            $configIds[] = (int)$config->get('id');
             $classKey = "ffIndex{$config->get('id')}";
             if ($tableName = $this->modx->getTableName($classKey)) {
                 $sql = "DELETE FROM {$tableName} WHERE `rid` = :id";
@@ -256,9 +280,10 @@ class FlatFilters
         }
 
         // удаляем записи о принадлежности ресурса к определенным конфигурациям
-        $sql = "DELETE FROM {$crTableName} WHERE `rid` = :id";
-        $statement = $this->modx->prepare($sql);
-        $statement->execute(['id' => $id]);
+        if ($configIds) {
+            $this->modx->exec("DELETE FROM {$crTableName} WHERE `resource_id` = {$id} AND `config_id` IN ("
+                . implode(',', $configIds) . ')');
+        }
     }
 
     /**
@@ -289,7 +314,7 @@ class FlatFilters
 
     public function getParentIds(int $parentId, array $parents = []): array
     {
-        if ($parentId === 0) {
+        if ($parentId === 0 || in_array($parentId, $parents)) {
             return [];
         }
 
@@ -301,7 +326,7 @@ class FlatFilters
         if ($q->prepare() && $q->stmt->execute()) {
             $this->modx->queryTime += microtime(true) - $tstart;
             $this->modx->executedQueries++;
-            $grandParent = $q->stmt->fetch(PDO::FETCH_COLUMN);
+            $grandParent = (int)$q->stmt->fetch(PDO::FETCH_COLUMN);
             $parents = array_merge($parents, $this->getParentIds($grandParent, $parents));
         }
         return array_unique($parents);
@@ -317,26 +342,29 @@ class FlatFilters
 
     public function indexingDocument(modResource $resource): void
     {
+        // те же условия, что у полной индексации
+        $tpls = $this->getAllowedTpls();
+        if ($tpls && !in_array((int)$resource->get('template'), $tpls, true)) {
+            return;
+        }
         $parents = $this->getParents($resource->get('id'), $resource->get('parent'), $resource->get('class_key'));
         $configs = $this->modx->getIterator('ffConfiguration', ['type:IN' => $this->resourceTypes]);
         foreach ($configs as $config) {
+            if ($config->get('type') === 'products' && $resource->get('class_key') !== 'msProduct') {
+                continue;
+            }
             if (!$Indexing = $this->loadClass($config->toArray(), 'indexing')) {
                 continue;
             }
 
-            if(!$resourceData = $Indexing->getResourceData($resource)){
+            if (!$resourceData = $Indexing->getResourceData($resource)){
                 continue;
             }
 
-            if ($configParents = $config->get('parents')) {
-                $configParents = explode(',', $configParents);
-                foreach ($configParents as $configParent) {
-                    if (in_array($configParent, $parents)) {
-                        $Indexing->indexResource($resourceData);
-                    }
-                }
-            } else {
+            $configParents = $config->get('parents');
+            if (!$configParents || array_intersect(explode(',', $configParents), $parents)) {
                 $Indexing->indexResource($resourceData);
+                $this->clearFacetCache((int)$config->get('id'));
             }
         }
     }
@@ -344,11 +372,14 @@ class FlatFilters
     public function indexingUser(modUser $user): void
     {
         $configs = $this->modx->getIterator('ffConfiguration', ['type:IN' => $this->userTypes]);
-        $profile = $user->getOne('Profile');
+        if (!$user->get('active') || !$profile = $user->getOne('Profile')) {
+            return;
+        }
         $profileData = $profile->toArray();
-        $extended = $profileData['extended'];
+        $extended = is_array($profileData['extended']) ? $profileData['extended'] : [];
         unset($profileData['extended']);
-        $resourceData = array_merge($user->toArray(), $profileData, $extended);
+        // id — всегда пользователя, а не строки профиля
+        $resourceData = array_merge($user->toArray(), $profileData, $extended, ['id' => $user->get('id')]);
         foreach ($configs as $config) {
             if (!$Indexing = $this->loadClass($config->toArray(), 'indexing')) {
                 continue;
@@ -362,12 +393,12 @@ class FlatFilters
                 if ($q->prepare() && $q->stmt->execute()) {
                     $names = $q->stmt->fetchAll(PDO::FETCH_COLUMN);
                 }
-                if (empty($names) || $user->isMember($names)) {
-                    $Indexing->indexResource($resourceData);
+                if (!in_array($user->get('primary_group'), $groups) && (empty($names) || !$user->isMember($names))) {
+                    continue;
                 }
-            } else {
-                $Indexing->indexResource($resourceData);
             }
+            $Indexing->indexResource($resourceData);
+            $this->clearFacetCache((int)$config->get('id'));
         }
     }
 
@@ -406,7 +437,8 @@ class FlatFilters
     public function setCookie(): void
     {
         $jsConfigPath = $this->modx->getOption('ff_js_config_path', '', './flatfilters.inc.js');
-        $cookies = $_COOKIE['FlatFilters'] ? json_decode($_COOKIE['FlatFilters'], 1) : [];
+        $cookies = json_decode((string)($_COOKIE['FlatFilters'] ?? ''), true);
+        $cookies = is_array($cookies) ? $cookies : [];
         $data = [
             'jsConfigPath' => $jsConfigPath,
             'presets' => $this->presets,

@@ -1,9 +1,12 @@
 <?php
 
 require_once 'indexinginterface.class.php';
+require_once 'indexwriter.trait.php';
 
 class IndexingResources implements IndexingInterface
 {
+    use ffIndexWriter;
+
     protected ModX $modx;
     public array $config;
     protected string $tablePrefix;
@@ -31,18 +34,37 @@ class IndexingResources implements IndexingInterface
             return ['total' => $total, 'offset' => $offset];
         }
 
+        // без порядка LIMIT/OFFSET может пропустить или повторить строки между шагами
+        $q->sortby("`{$this->classKey}`.`id`", 'ASC');
         $q->limit($this->config['step'], $offset);
-        $resources = $this->modx->getIterator($this->classKey, $q);
-
-        foreach ($resources as $resource) {
+        foreach ($this->modx->getIterator($this->classKey, $q) as $resource) {
             $offset++;
-            if(!$resourceData = $this->getResourceData($resource)){
-                continue;
-            }
-            $this->indexResource($resourceData);
+            $this->indexObject($resource);
+        }
+        if ($offset >= $total) {
+            $this->indexMissed();
         }
 
         return ['total' => $total, 'offset' => $offset];
+    }
+
+    /** Записи, которые появились или сдвинулись в выборке, пока шла индексация. */
+    protected function indexMissed(): void
+    {
+        $table = $this->modx->getTableName('ffConfigResource');
+        $id = (int)$this->config['id'];
+        $q = $this->getQuery();
+        $q->andCondition("`{$this->classKey}`.`id` NOT IN (SELECT `resource_id` FROM {$table} WHERE `config_id` = {$id})");
+        foreach ($this->modx->getIterator($this->classKey, $q) as $resource) {
+            $this->indexObject($resource);
+        }
+    }
+
+    protected function indexObject(object $resource): void
+    {
+        if ($resourceData = $this->getResourceData($resource)) {
+            $this->indexResource($resourceData);
+        }
     }
 
     protected function getQuery(): xPDOQuery_mysql
@@ -67,13 +89,19 @@ class IndexingResources implements IndexingInterface
 
     protected function addParentConditions(array $parents, xPDOQuery_mysql $query): xPDOQuery_mysql
     {
+        $query->andCondition(['parent:IN' => $this->getParentTree($parents)]);
+        return $query;
+    }
+
+    /** @return int[] категории вместе с вложенными */
+    protected function getParentTree(array $parents): array
+    {
         foreach ($parents as $id) {
             if ($parent = $this->modx->getObject('modResource', $id)) {
                 $parents = array_merge($parents, $this->modx->getChildIds($id, 10, ['context' => $parent->get('context_key')]));
             }
         }
-        $query->andCondition(['parent:IN' => $parents]);
-        return $query;
+        return array_values(array_unique(array_map('intval', $parents)));
     }
 
     public function getResourceData(object $resource): array
@@ -98,7 +126,7 @@ class IndexingResources implements IndexingInterface
             while ($tv = $q->stmt->fetch(PDO::FETCH_ASSOC)) {
                 $value = $tv['value'];
                 if (is_string($value) && strpos($value, '[{') !== false) {
-                    $arr = $this->decodeJsonValue(json_decode($value, 1)); // преобразуем поля типа migx в массив
+                    $arr = $this->decodeJsonValue(json_decode($value, 1) ?: []); // преобразуем поля типа migx в массив
                     foreach ($arr as $key => $val) {
                         unset($arr[$key]['MIGX_id']);
                     }
@@ -156,7 +184,7 @@ class IndexingResources implements IndexingInterface
             $this->modx->queryTime += microtime(true) - $tstart;
             $this->modx->executedQueries++;
             if($result = $q->stmt->fetch(PDO::FETCH_ASSOC)){
-                $extended = $result['extended'] ? json_decode($result['extended'], 1) : [];
+                $extended = json_decode((string)$result['extended'], 1) ?: [];
                 $output = array_merge($result, $extended);
                 unset($output['id'], $output['extended']);
             }
@@ -173,6 +201,7 @@ class IndexingResources implements IndexingInterface
         $keys = $this->getFiltersKeys($filters, $resourceData);
         $className = "ffIndex{$this->config['id']}";
 
+        $this->deleteIndexes($className, (int)$resourceData['rid']);
         [$indexes, $arrays] = $this->getIndexedData($resourceData, $keys, $filters);
 
         if (!empty($arrays)) {
@@ -230,7 +259,7 @@ class IndexingResources implements IndexingInterface
                 'value' => $value,
                 'FlatFilters' => $this
             ]);
-            $value = $this->modx->event->returnedValues['value'] ?: $value;
+            $value = ($this->modx->event->returnedValues['value'] ?? null) ?: $value;
 
             if (is_array($value)) {
                 $arrays[$key] = $value;
@@ -249,43 +278,6 @@ class IndexingResources implements IndexingInterface
         return [$indexes, $arrays];
     }
 
-    protected function getCombinations(array $arrays): array
-    {
-        $result = [];
-
-        foreach ($arrays as $key => $values) {
-
-            if (empty($values)) {
-                continue;
-            }
-
-            if (empty($result)) {
-                foreach ($values as $value) {
-                    $result[] = [$key => $value];
-                }
-            } else {
-                $append = [];
-
-                foreach ($result as &$product) {
-                    $product[$key] = array_shift($values);
-
-                    $copy = $product;
-
-                    foreach ($values as $item) {
-                        $copy[$key] = $item;
-                        $append[] = $copy;
-                    }
-
-                    array_unshift($values, $product[$key]);
-                }
-
-                $result = array_merge($result, $append);
-            }
-        }
-
-        return $result;
-    }
-
     protected function prepareCombination(array $combination, array $filters): array
     {
         foreach ($combination as $key => $val) {
@@ -301,23 +293,5 @@ class IndexingResources implements IndexingInterface
         }
 
         return $combination;
-    }
-
-    protected function addIndexes(string $className, array $indexes): void
-    {
-        if (!$this->modx->getCount($className, $indexes)) {
-            $index = $this->modx->newObject($className);
-            $index->fromArray($indexes);
-            $index->save();
-        }
-    }
-
-    protected function addBinding(array $data): void
-    {
-        if (!$this->modx->getCount('ffConfigResource', $data)) {
-            $configResource = $this->modx->newObject('ffConfigResource');
-            $configResource->fromArray($data);
-            $configResource->save();
-        }
     }
 }

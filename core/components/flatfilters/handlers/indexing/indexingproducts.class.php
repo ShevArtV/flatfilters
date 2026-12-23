@@ -27,9 +27,10 @@ class IndexingProducts extends IndexingResources
 
     protected function addParentConditions(array $parents, xPDOQuery_mysql $query): xPDOQuery_mysql
     {
-        $query = parent::addParentConditions($parents, $query);
-        $parents = implode(', ', $parents);
-        $query->orCondition("`id` IN (SELECT `product_id` FROM `{$this->tablePrefix}ms2_product_categories` WHERE `category_id` IN ({$parents}))");
+        $tree = implode(', ', $this->getParentTree($parents));
+        $own = implode(', ', array_map('intval', $parents));
+        $query->andCondition("(`parent` IN ({$tree}) OR `msProduct`.`id` IN "
+            . "(SELECT `product_id` FROM `{$this->tablePrefix}ms2_product_categories` WHERE `category_id` IN ({$own})))");
         return $query;
     }
 }

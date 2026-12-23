@@ -133,8 +133,10 @@ class FilteringResources implements FilteringInterface
         $getDisabled = 0;
         $rids = $_SESSION['flatfilters'][$this->configData['id']]['rids'];
         $sameQuery = ($_SESSION['flatfilters'][$this->configData['id']]['hash'] ?? null) === $hash && !$upd;
+        // список не поместился в сессию: это продолжение той же выборки, а не новая
+        $resume = $sameQuery && !empty($_SESSION['flatfilters'][$this->configData['id']]['ridsSkipped']);
         if (!$rids || !$sameQuery) {
-            if (!$sameQuery || empty($_SESSION['flatfilters'][$this->configData['id']]['ridsSkipped'])) {
+            if (!$resume) {
                 $this->offset = 0;
             }
             $rids = $this->filter();
@@ -153,7 +155,7 @@ class FilteringResources implements FilteringInterface
             $skip = substr_count((string)$rids, ',') >= ffRequest::setting($this->modx, 'ff_session_max_ids', 20000);
             $_SESSION['flatfilters'][$this->configData['id']]['rids'] = $skip ? '' : $rids;
             $_SESSION['flatfilters'][$this->configData['id']]['ridsSkipped'] = $skip;
-            $getDisabled = $sameQuery || $this->properties['noDisabled'] ? 0 : 1;
+            $getDisabled = $resume || $this->properties['noDisabled'] ? 0 : 1;
         }
 
         if ($rids) {
