@@ -102,6 +102,12 @@ if ($transport->xpdo) {
             break;
 
         case xPDOTransport::ACTION_UNINSTALL:
+            // таблицы индексов построены по конфигурациям: вместе с ними и удаляются
+            $prefix = $modx->getOption('table_prefix');
+            $ids = $modx->query("SELECT `id` FROM {$modx->getTableName('ffConfiguration')}");
+            foreach ($ids ? $ids->fetchAll(PDO::FETCH_COLUMN) : [] as $id) {
+                $modx->exec("DROP TABLE IF EXISTS `{$prefix}ff_indexes_" . (int)$id . '`');
+            }
             $objects = [];
             $schemaFile = MODX_CORE_PATH . 'components/flatfilters/model/schema/flatfilters.mysql.schema.xml';
             if (is_file($schemaFile)) {

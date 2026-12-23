@@ -17,7 +17,7 @@ if(!$Filtering = $FF->loadClass($configData, 'filtering')){
 $preset = $_SERVER['HTTP_X_SIPRESET'] ?? '';
 $presetName = $modx->getOption('ff_preset_name', '', 'flatfilters');
 
-if($preset === $FF->presets['disabling'] && !$scriptProperties['noDisabled']){
+if($preset === $FF->presets['disabling'] && empty($scriptProperties['noDisabled'])){
     $result['filterValues'] = $Filtering->getCurrentFiltersValues();
 }
 

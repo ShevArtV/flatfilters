@@ -8,7 +8,7 @@
  */
 if (!$transport->xpdo || !in_array(
     $options[xPDOTransport::PACKAGE_ACTION],
-    [xPDOTransport::ACTION_INSTALL, xPDOTransport::ACTION_UPGRADE],
+    [xPDOTransport::ACTION_INSTALL, xPDOTransport::ACTION_UPGRADE, xPDOTransport::ACTION_UNINSTALL],
     true
 )) {
     return true;
@@ -16,6 +16,18 @@ if (!$transport->xpdo || !in_array(
 
 /** @var modX $modx */
 $modx = $transport->xpdo;
+if ($options[xPDOTransport::PACKAGE_ACTION] === xPDOTransport::ACTION_UNINSTALL) {
+    if ($policy = $modx->getObject('modAccessPolicy', ['name' => 'FlatFiltersManager'])) {
+        $modx->removeCollection('modAccessContext', ['policy' => (int)$policy->get('id')]);
+        $policy->remove();
+    }
+    if ($template = $modx->getObject('modAccessPolicyTemplate', ['name' => 'FlatFiltersTemplate'])) {
+        $template->remove();
+    }
+    $modx->getCacheManager()->flushPermissions();
+    return true;
+}
+
 $permissions = [
     'flatfilters_view' => 'FlatFilters: просмотр конфигураций',
     'flatfilters_manage' => 'FlatFilters: создание, правка, удаление и индексация',

@@ -155,7 +155,7 @@ class FilteringResources implements FilteringInterface
             $skip = substr_count((string)$rids, ',') >= ffRequest::setting($this->modx, 'ff_session_max_ids', 20000);
             $_SESSION['flatfilters'][$this->configData['id']]['rids'] = $skip ? '' : $rids;
             $_SESSION['flatfilters'][$this->configData['id']]['ridsSkipped'] = $skip;
-            $getDisabled = $resume || $this->properties['noDisabled'] ? 0 : 1;
+            $getDisabled = $resume || !empty($this->properties['noDisabled']) ? 0 : 1;
         }
 
         if ($rids) {
