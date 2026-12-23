@@ -1,10 +1,9 @@
-{set $type = $type?:$.get['type']}
 <div class="container-fluid">
     <form action="" data-js-method="sendForm" data-js-event="submit">
-        <input type="hidden" name="action" value="{$.get['id'] ? 'mgr/configuration/update' : 'mgr/configuration/create'}">
-        <input type="hidden" name="id" value="{$.get['id']}">
+        <input type="hidden" name="action" value="{$id ? 'mgr/configuration/update' : 'mgr/configuration/create'}">
+        <input type="hidden" name="id" value="{$id}">
         <input type="hidden" name="type" value="{$type}">
-        <h1 class="my-4">{$.get['id'] ? $title : ('mgr_ff_new_title' | lexicon)}</h1>
+        <h1 class="my-4">{$id ? $title : ('mgr_ff_new_title' | lexicon)}</h1>
         <div class="d-flex justify-content-between">
             <a class="btn btn-primary mb-3" href="{$back_url}">
                 {'mgr_ff_btn_back' | lexicon}
@@ -54,7 +53,7 @@
                                 {set $cats = $parents | split: ','}
                                 {if $parents}
                                     {foreach $cats as $cat}
-                                        <span data-js-value="{$cat}">{$cat | resource: 'pagetitle'}</span>
+                                        <span data-js-value="{$cat}">{$cat | resource: 'pagetitle' | escape}</span>
                                     {/foreach}
                                 {/if}
                             </div>
@@ -95,7 +94,7 @@
                                 {if $groups}
                                     {set $groups = $groups | split: ','}
                                     {foreach $groups as $group}
-                                        <span data-js-value="{$group}">{$group | ffGetGroupName}</span>
+                                        <span data-js-value="{$group}">{$group | ffGetGroupName | escape}</span>
                                     {/foreach}
                                 {/if}
                             </div>

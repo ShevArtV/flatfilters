@@ -10,7 +10,7 @@
     <div class="col-2 flex-grow-1 py-3 border-end border-bottom border-secondary text-secondary d-flex flex-wrap align-items-center justify-content-center position-relative">
         {set $cats = $parents | split: ','}
         {foreach $cats as $cat}
-            <span class="btn w-100">{$cat | resource: 'pagetitle'}</span>
+            <span class="btn w-100">{$cat | resource: 'pagetitle' | escape}</span>
         {/foreach}
     </div>
     <div class="col-2 flex-grow-1 py-3 border-bottom border-end border-secondary text-secondary d-flex align-items-center justify-content-center position-relative">

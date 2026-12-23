@@ -165,18 +165,20 @@ export default class MainHandler {
   }
 
   clearFilter(target) {
-    const keyValue = target.dataset[this.config.itemKey].split('-');
-    const filterSelector = this.config.filterSelector.replace('${key}', keyValue[0]);
+    const keyValue = this.splitItem(target.dataset[this.config.itemKey]);
+    const filterSelector = this.getFilterSelector(keyValue[0]);
     let filter = this.form.querySelector(filterSelector) || document.querySelector(`[form="${this.form.id}"]${filterSelector}`);
     const type = this.getElemType(filter);
     switch (type) {
       case 'checkbox':
-        filter = this.form.querySelector(`${filterSelector}[value="${keyValue[1]}"]`)
-          || document.querySelector(`[form="${this.form.id}"]${filterSelector}[value="${keyValue[1]}"]`);
+        filter = this.form.querySelector(`${filterSelector}[value="${CSS.escape(keyValue[1])}"]`)
+          || document.querySelector(`[form="${this.form.id}"]${filterSelector}[value="${CSS.escape(keyValue[1])}"]`);
         filter.checked = false;
         break;
       case 'multiple':
-        filter.options[filter.selectedIndex].selected = false;
+        Array.from(filter.options).forEach(option => {
+          if (option.value === keyValue[1]) option.selected = false;
+        });
         break;
       case 'numrange':
         FlatFilters?.RangeSlider?.reset(keyValue[0]);
@@ -202,7 +204,7 @@ export default class MainHandler {
 
   renderValue(key, value, caption) {
     const tpl = document.querySelector(this.config.tplSelector)?.cloneNode(true);
-    const item = document.querySelector(this.config.itemSelector.replace('${key}', key).replace('${value}', value));
+    const item = document.querySelector(this.config.itemSelector.replace('${key}-${value}', () => CSS.escape(`${key}-${value}`)));
     if (!tpl || item) return;
 
     const eventOptions = {key, value, caption};
@@ -214,8 +216,24 @@ export default class MainHandler {
       return false;
     }
 
-    tpl.innerHTML = tpl.innerHTML.replaceAll('$key', eventOptions.key).replaceAll('$value', eventOptions.value).replaceAll('$caption', eventOptions.caption);
+    tpl.innerHTML = tpl.innerHTML
+      .replace(/\$(key|value|caption)/g, (match, name) => this.escapeHtml(eventOptions[name]));
     this.selected && this.selected.appendChild(tpl.content);
+  }
+
+  getFilterSelector(key) {
+    return this.config.filterSelector.replace('${key}', () => CSS.escape(key));
+  }
+
+  escapeHtml(value) {
+    const map = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;'};
+    return String(value ?? '').replace(/[&<>"'`]/g, (char) => map[char]);
+  }
+
+  // Ключ фильтра дефиса не содержит, а значение может: делим по первому дефису.
+  splitItem(item) {
+    const position = item.indexOf('-');
+    return position < 0 ? [item, ''] : [item.slice(0, position), item.slice(position + 1)];
   }
 
   resetSelectedValues() {
@@ -289,7 +307,7 @@ export default class MainHandler {
     }
 
     for (const [key, value] of e.detail.fetchOptions.body.entries()) {
-      const filterSelector = this.config.filterSelector.replace('${key}', key.replace('[]', ''));
+      const filterSelector = this.getFilterSelector(key.replace('[]', ''));
       if (document.querySelector(filterSelector) && !this.params.has(key.replace('[]', ''))) {
         e.detail.fetchOptions.body.delete(key);
       }
@@ -355,7 +373,7 @@ export default class MainHandler {
             break;
           case 'checkbox':
             if (!values) break;
-            const selector = this.config.filterSelector.replace('${key}', key);
+            const selector = this.getFilterSelector(key);
             const checkboxes = document.querySelectorAll(selector);
             checkboxes.forEach(el => {
               el.disabled = !values.includes(el.value);
@@ -385,7 +403,7 @@ export default class MainHandler {
     const urlParams = new URLSearchParams(window.location.search);
     for (const param of urlParams) {
       if (param[0] === 'sortby') continue;
-      const selector = this.config.filterSelector.replace('${key}', param[0]);
+      const selector = this.getFilterSelector(param[0]);
       const filter = this.form.querySelector(selector) || document.querySelector(`[form="${this.form.id}"]${selector}`);
       if (!filter) continue;
       const type = this.getElemType(filter);
@@ -467,14 +485,14 @@ export default class MainHandler {
     this.params.delete(key);
     const values = type === 'multiple' ? this.getMultipleValues(key) : this.getCheckboxValue(key);
     if (values.length) {
-      this.params.set(key, values.join(','));
+      this.params.set(key, values.map(value => value.replaceAll(',', '\\,')).join(','));
     }
   }
 
   getMultipleValues(key) {
     const values = [];
     this.captions[key] = [];
-    const elem = document.querySelector(this.config.filterSelector.replace('${key}', key));
+    const elem = document.querySelector(this.getFilterSelector(key));
     Array.from(elem.options).forEach(el => {
       if (el.selected && el.value) {
         values.push(el.value);
@@ -485,7 +503,7 @@ export default class MainHandler {
   }
 
   getCheckboxValue(key) {
-    const checkboxes = document.querySelectorAll(this.config.filterSelector.replace('${key}', key) + ':checked');
+    const checkboxes = document.querySelectorAll(this.getFilterSelector(key) + ':checked');
     const values = [];
     this.captions[key] = [];
     if (checkboxes.length) {

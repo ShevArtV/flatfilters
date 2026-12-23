@@ -26,6 +26,8 @@ foreach($realChunks as $realChunk){
     $chunkData['id'] = 0;
     //TODO remove comment if you want to make your chunks static
     $chunkData['static'] = 1;
+    // Код берём из файла: копия в базе сайта сборки может отставать.
+    $chunkData['snippet'] = file_get_contents($this->config['root'] . $chunkData['static_file']);
     $chunk->fromArray($chunkData);
     $chunks[] = $chunk;
 }

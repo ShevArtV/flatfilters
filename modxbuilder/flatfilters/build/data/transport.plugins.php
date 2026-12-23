@@ -8,6 +8,13 @@
 
 $plugins = array();
 
+// События плагина задаются здесь, а не на сайте сборки.
+$eventNames = array(
+    'OnBeforePageRender', 'OnBeforeReturnResponse', 'OnDocFormSave', 'OnDocPublished', 'OnDocUnPublished',
+    'OnEmptyTrash', 'OnGetFormParams', 'OnHandleRequest', 'OnLoadWebDocument', 'OnResourceAutoPublish',
+    'OnResourceDelete', 'OnResourceUndelete', 'OnUserRemove', 'OnUserRemoveFromGroup', 'OnUserSave',
+);
+
 /** @var modCategory $mainCategory */
 $mainCategory = $this->modx->getObject('modCategory',array(
     'category' => $categoryName
@@ -22,10 +29,11 @@ if(!$realPlugins) return $plugins;
 
 foreach($realPlugins as $realPlugin){
     /** @var modPluginEvent[] $pluginEvents */
-    if($pluginEvents = $realPlugin->getMany('PluginEvents')){
-        foreach($pluginEvents as &$pluginEvent){
-            $pluginEvent->set('pluginid', 0);
-        }
+    $pluginEvents = array();
+    foreach($eventNames as $eventName){
+        $pluginEvent = $this->modx->newObject('modPluginEvent');
+        $pluginEvent->fromArray(array('pluginid' => 0, 'event' => $eventName, 'priority' => 0, 'propertyset' => 0), '', true, true);
+        $pluginEvents[] = $pluginEvent;
     }
 
     /** @var modPlugin $plugin */
@@ -34,6 +42,8 @@ foreach($realPlugins as $realPlugin){
     $pluginData['id'] = 0;
     //TODO remove comment if you want make your plugin static
     $pluginData['static'] = 1;
+    // Код берём из файла: копия в базе сайта сборки может отставать.
+    $pluginData['plugincode'] = preg_replace('/^\s*<\?php\s*/', '', file_get_contents($this->config['root'] . $pluginData['static_file']));
     $plugin->fromArray($pluginData);
     $plugin->addMany($pluginEvents);
     $plugins[] = $plugin;

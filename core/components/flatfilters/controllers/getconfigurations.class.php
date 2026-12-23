@@ -1,7 +1,15 @@
 <?php
 
+require_once dirname(__DIR__) . '/classes/access.class.php';
+require_once dirname(__DIR__) . '/classes/html.class.php';
+
 class FlatFiltersGetConfigurationsManagerController extends modExtraManagerController
 {
+    public function checkPermissions()
+    {
+        return ffAccess::allowed($this->modx, ffAccess::VIEW);
+    }
+
     public function getLanguageTopics()
     {
         return array('flatfilters:default');
@@ -26,7 +34,8 @@ class FlatFiltersGetConfigurationsManagerController extends modExtraManagerContr
         );
         $response = $this->modx->runProcessor('mgr/configuration/getlist', $scriptProps, $otherProps);
         $params = array_merge($scriptProps, json_decode($response->response,1));
-        $params['page_total'] = ceil($params['total'] / $params['limit']);
+        $params['limit'] = max(1, (int)$params['limit']);
+        $params['page_total'] = max(1, ceil($params['total'] / $params['limit']));
         $params['last_on_page'] = $params['total'] < $params['limit'] ? $params['total'] : $params['limit'];
         $params['types'] = $FF->types;
         $assetsBaseUrl = MODX_ASSETS_URL . 'components/flatfilters/';
@@ -34,7 +43,7 @@ class FlatFiltersGetConfigurationsManagerController extends modExtraManagerContr
         $tplPath = MODX_CORE_PATH . 'components/flatfilters/templates/mgr/';
         $tpl_html = '@INLINE ' .  file_get_contents($tplPath. 'list.tpl');
         $template = $FF->pdoTools->parseChunk($tpl_html, $params);
-        $config = json_encode([
+        $config = ffHtml::json([
             'connector_url' => $assetsBaseUrl . 'connector.php',
             'template' => $template,
             'token' => $this->modx->user->getUserToken($this->modx->context->get('key'))
@@ -49,7 +58,7 @@ class FlatFiltersGetConfigurationsManagerController extends modExtraManagerContr
         $this->addHtml(<<<HTML
 
 <script type="module">
-import GetList from "{$assetsUrl}/mgr/getlist.min.js";
+import GetList from "{$assetsUrl}/mgr/getlist.min.js?v=2";
 Ext.onReady(function(){     
     new GetList({$config});   
 });

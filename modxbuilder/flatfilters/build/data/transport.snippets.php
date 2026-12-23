@@ -26,6 +26,8 @@ foreach($realSnippets as $realSnippet){
     $snippetData['id'] = 0;
     //TODO remove comment if you want to make your snippets static
     $snippetData['static'] = 1;
+    // Код берём из файла: копия в базе сайта сборки может отставать.
+    $snippetData['snippet'] = preg_replace('/^\s*<\?php\s*/', '', file_get_contents($this->config['root'] . $snippetData['static_file']));
     $snippet->fromArray($snippetData);
     $snippets[] = $snippet;
 }

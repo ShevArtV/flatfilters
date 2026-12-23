@@ -1,124 +1,35 @@
-//функция отправки ajax для редактирования заказа
-export function sendAjax(params, callback, url, headers, rows_wrapper, method) {
-    if(rows_wrapper){
-        rows_wrapper.classList.add('loading');
-    }
-    headers = headers || {"X-Requested-With": "XMLHttpRequest"};
-    method = method || 'POST';
-    let options = {
-        method: method,
-        headers: headers,
-        body: params
-    };
-
-    fetch(url, options)
-        .then(response => response.json())
-        .then(result => callback(result));
+function sendAjax(e, t, o, r, n = {}, i = "POST") {
+  n.rows_wrapper && n.rows_wrapper.classList.add("loading"), r = r || { "X-Requested-With": "XMLHttpRequest" }, fetch(o, { method: i, headers: r, body: e }).then((e2) => e2.json()).then((e2) => t(e2, n)).catch(() => {
+    n.rows_wrapper && n.rows_wrapper.classList.remove("loading"), n.onError && n.onError();
+  });
 }
-
-export function showNotify(type, msg, timeout){
-    type = type || 'success';
-    timeout = timeout || 2000;
-
-    if(typeof Swal !== "undefined"){
-        const Toast = Swal.mixin({
-            toast: true,
-            position: 'top',
-            showConfirmButton: false,
-            timer: timeout,
-        })
-
-        Toast.fire({
-            icon: type,
-            title: msg,
-        });
-    }
+function showNotify(e, t = "success", o = 2e3) {
+  if ("undefined" != typeof Swal) {
+    const r = Swal.mixin({ toast: true, position: "top", showConfirmButton: false, timer: o });
+    r.fire({ icon: t, titleText: e });
+  }
 }
-
-export function confirmModal(modal, values, selectors){
-    if(selectors){
-        for(let s in selectors){
-            let elems = modal.querySelectorAll(s);
-            if(elems.length){
-                elems.forEach(el => el.innerHTML = selectors[s]);
-            }
-        }
-    }
-    for (let k in values){
-        let field = modal.querySelector('[name="'+k+'"]');
-        if(field){
-            field.value = values[k];
-        }
-    }
+function confirmModal(o, t, r) {
+  if (r) for (let t2 in r) {
+    let e = o.querySelectorAll(t2);
+    e.length && e.forEach((e2) => e2.innerHTML = r[t2]);
+  }
+  for (var n in t) {
+    let e = o.querySelector('[name="' + n + '"]');
+    e && (e.value = t[n]);
+  }
 }
-
-export function success(response,rows_wrapper,modals,selectorPrefix){
-    if(rows_wrapper){
-        rows_wrapper.classList.remove('loading');
-    }
-
-    if(modals){
-        modals.forEach(modalEl => {
-            let modal = bootstrap.Modal.getInstance(modalEl);
-            if(modal)  modal.hide();
-        });
-    }
-    if(response.object){
-        if(response.object.html){
-            rows_wrapper.innerHTML = response.object.html;
-        }
-        if(response.object.id){
-            if(document.querySelector(selectorPrefix+response.object.id)){
-                document.querySelector(selectorPrefix+response.object.id).remove();
-            }
-        }
-    }
+function success(e, t, o, r) {
+  t && t.classList.remove("loading"), o && o.forEach((e2) => {
+    let t2 = bootstrap.Modal.getInstance(e2);
+    t2 && t2.hide();
+  }), e.object && (e.object.html && (t.innerHTML = e.object.html), e.object.id && document.querySelector(r + e.object.id) && document.querySelector(r + e.object.id).remove());
 }
-
-export function formatPrice(price, price_format, price_format_no_zeros) {
-    const pf = price_format;
-    price = numberFormat(price, pf[0], pf[1], pf[2]);
-
-    if (price_format_no_zeros && pf[0] > 0) {
-        price = price.replace(/(0+)$/, '');
-        price = price.replace(/[^0-9]$/, '');
-    }
-
-    return price;
+function formatPrice(e, t, o) {
+  return e = numberFormat(e, t[0], t[1], t[2]), e = o && 0 < t[0] ? (e = e.replace(/(0+)$/, "")).replace(/[^0-9]$/, "") : e;
 }
-
-export function numberFormat(number, decimals, decPoint, thousandsSep) {
-    // original by: Jonas Raoni Soares Silva (http://www.jsfromhell.com)
-    // improved by: Kevin van Zonneveld (http://kevin.vanzonneveld.net)
-    // bugfix by: Michael White (http://crestidg.com)
-    var i, j, kw, kd, km;
-
-    // input sanitation & defaults
-    if (isNaN(decimals = Math.abs(decimals))) {
-        decimals = 2;
-    }
-    if (decPoint == undefined) {
-        decPoint = ',';
-    }
-    if (thousandsSep == undefined) {
-        thousandsSep = '.';
-    }
-
-    i = parseInt(number = (+number || 0).toFixed(decimals)) + '';
-
-    if ((j = i.length) > 3) {
-        j = j % 3;
-    } else {
-        j = 0;
-    }
-
-    km = j
-        ? i.substring(0, j) + thousandsSep
-        : '';
-    kw = i.substring(j).replace(/(\d{3})(?=\d)/g, "$1" + thousandsSep);
-    kd = (decimals
-        ? decPoint + Math.abs(number - i).toFixed(decimals).replace(/-/, '0').slice(2)
-        : '');
-
-    return km + kw + kd;
+function numberFormat(e, t, o, r) {
+  var n, i;
+  return isNaN(t = Math.abs(t)) && (t = 2), null == o && (o = ","), null == r && (r = "."), 3 < (i = (n = parseInt(e = (+e || 0).toFixed(t)) + "").length) ? i %= 3 : i = 0, (i ? n.substring(0, i) + r : "") + n.substring(i).replace(/(\d{3})(?=\d)/g, "$1" + r) + (t ? o + Math.abs(e - n).toFixed(t).replace(/-/, "0").slice(2) : "");
 }
+export { sendAjax, showNotify, confirmModal, success, formatPrice, numberFormat };

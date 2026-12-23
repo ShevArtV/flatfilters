@@ -1,6 +1,7 @@
 <?php
 
 require_once dirname(__DIR__, 3) . '/classes/access.class.php';
+require_once dirname(__DIR__, 3) . '/classes/html.class.php';
 
 class FlatFiltersRenderChunkProcessor extends modProcessor
 {
@@ -24,7 +25,7 @@ class FlatFiltersRenderChunkProcessor extends modProcessor
         $pdo = $this->modx->getService('pdoTools');
         $html = $pdo->parseChunk(
             '@INLINE ' . file_get_contents(dirname(__DIR__, 3) . '/templates/mgr/' . $tpl),
-            array_filter($this->getProperties(), 'is_scalar')
+            ffHtml::row($this->getProperties())
         );
 
         return $this->success('', ['html' => $html]);

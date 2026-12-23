@@ -18,6 +18,7 @@ foreach($realMenus as $realMenu){
     /** @var modMenu $menu */
     $menu = $this->modx->newObject('modMenu');
     $menuData = $realMenu->toArray();
+    $menuData['permissions'] = 'flatfilters_view';
     $menu->fromArray($menuData,'',true);
     $menus[] = $menu;
 }

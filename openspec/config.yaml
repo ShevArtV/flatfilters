@@ -1,0 +1,14 @@
+schema: spec-driven
+
+context: |
+  Language: ru
+  All artifacts must be written in ru.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+  Проект: MODX-пакет FlatFilters — фильтрация ресурсов, товаров и пользователей по плоскому индексу.
+  Стек: PHP 7.4+, MODX Revolution 2.8 (xPDO), pdoTools, SendIt, miniShop2 (необязательно).
+  Сборка transport-пакета — modxbuilder/flatfilters/build, только на сайте без моделей ffIndex*.
+
+rules:
+  specs:
+    - Каждый сценарий проверяем командой или тестом; WHEN — состояние и действие, THEN — наблюдаемый результат
+    - Репозиторий публичный — подробности уязвимостей в спеку и коммиты не писать

@@ -1,6 +1,7 @@
 <?php
 
 require_once dirname(__DIR__, 3) . '/classes/access.class.php';
+require_once dirname(__DIR__, 3) . '/classes/html.class.php';
 
 class FlatFiltersGetListProcessor extends modObjectGetListProcessor
 {
@@ -28,7 +29,7 @@ class FlatFiltersGetListProcessor extends modObjectGetListProcessor
         $chunk = '@INLINE ' . file_get_contents(MODX_CORE_PATH . 'components/flatfilters/templates/mgr/chunks/config_table_row.tpl');
 
         if($chunk && $pdoTools = $this->modx->getService('pdoTools')){
-            $objectArray['html'] = $pdoTools->parseChunk($chunk, $objectArray);
+            $objectArray['html'] = $pdoTools->parseChunk($chunk, ffHtml::row($objectArray));
         }
         return $objectArray;
     }

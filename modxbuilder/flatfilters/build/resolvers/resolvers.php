@@ -1,4 +1,9 @@
 <?php
+// Модели индексов (ffIndex{id}) создаёт сам сайт: в архиве им не место.
+if (glob($this->config['source_core'] . 'model/flatfilters/{,mysql/}ffindex*', GLOB_BRACE)) {
+    throw new RuntimeException('В исходниках есть модели индексов ffIndex*: собирайте на чистом сайте без конфигураций.');
+}
+
 return [
     'file' => [
         [
@@ -13,6 +18,12 @@ return [
     'php' => [
         [
             'source' => $this->config['resolvers'].'resolver.tables.php'
+        ],
+        [
+            'source' => $this->config['resolvers'].'resolver.access.php'
+        ],
+        [
+            'source' => $this->config['resolvers'].'resolver.indexes.php'
         ],
     ]
 ];
