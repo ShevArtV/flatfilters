@@ -1,12 +1,16 @@
 <?php
 /**
- * Обновление: файлы модели из архива не знают о таблицах индексов сайта — собираем их заново,
+ * Обновление и повторная установка: файлы модели из архива не знают о таблицах индексов сайта — собираем их заново,
  * а модели индексов без конфигурации (их приносили прежние архивы) удаляем.
  *
  * @var xPDOTransport $transport
  * @var array $options
  */
-if ($transport->xpdo && $options[xPDOTransport::PACKAGE_ACTION] === xPDOTransport::ACTION_UPGRADE) {
+if ($transport->xpdo && in_array(
+    $options[xPDOTransport::PACKAGE_ACTION],
+    [xPDOTransport::ACTION_INSTALL, xPDOTransport::ACTION_UPGRADE],
+    true
+)) {
     /** @var modX $modx */
     $modx = $transport->xpdo;
     $corePath = MODX_CORE_PATH . 'components/flatfilters/';
