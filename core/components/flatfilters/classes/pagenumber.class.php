@@ -24,6 +24,22 @@ class ffPageNumber
         return $shownHash === md5(json_encode($values));
     }
 
+    /**
+     * Открытие страницы по адресу — не смена фильтра: SendIt забывает прошлый показ и оставляет номер
+     * из адреса. Смену фильтра и листание шлёт скрипт, у таких запросов есть заголовок X-SIPRESET.
+     *
+     * @param array $session сессия SendIt
+     * @param array $server $_SERVER
+     */
+    public static function forgetShown(array $session, string $presetName, array $server): array
+    {
+        if (empty($server['HTTP_X_SIPRESET']) && !empty($session['presets'][$presetName]['configId'])) {
+            unset($session['hash'][$presetName]);
+        }
+
+        return $session;
+    }
+
     public static function last(int $total, int $limit): int
     {
         return max(1, (int)ceil($total / max(1, $limit)));

@@ -83,6 +83,10 @@ same([4, '12/36'], page(['filterspage' => 4, 'brand' => 'y'], function () { retu
 $params = ['resources' => '1,2', 'limit' => 12, 'pagination' => 'filters', 'hashParams' => 'filtersHash,sortby', 'sortby' => [], 'filtersHash' => 'a'];
 $hash = md5(json_encode(['limit' => 12, 'pagination' => 'filters', 'sortby' => [], 'filtersHash' => 'a']));
 same(true, ffPageNumber::isKept($params, ''), 'показа ещё не было');
+$shown = ['presets' => ['flatfilters' => ['configId' => 1], 'news' => []], 'hash' => ['flatfilters' => 'a', 'news' => 'b']];
+same(['news' => 'b'], ffPageNumber::forgetShown($shown, 'flatfilters', [])['hash'], 'открытие по адресу: прошлый показ забыт');
+same($shown, ffPageNumber::forgetShown($shown, 'flatfilters', ['HTTP_X_SIPRESET' => 'flatfilters']), 'запрос скрипта: показ помним');
+same($shown, ffPageNumber::forgetShown($shown, 'news', []), 'чужая пагинация не затрагивается');
 same(true, ffPageNumber::isKept($params, $hash), 'параметры показа те же');
 same(true, ffPageNumber::isKept(['resources' => '3,4'] + $params, $hash), 'id страницы в хэш не входят');
 same(false, ffPageNumber::isKept(['limit' => 24] + $params, $hash), 'другой limit: сброс');

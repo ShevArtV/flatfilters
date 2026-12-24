@@ -6,6 +6,10 @@ switch ($modx->event->name) {
         if ($presetName && in_array($presetName, [$FF->presets['disabling'] ?? '', $FF->presets['total'] ?? ''], true)) {
             $SendIt->pluginParams = $FF->getFormParams();
         }
+        if ($presetName) {
+            require_once MODX_CORE_PATH . 'components/flatfilters/classes/pagenumber.class.php';
+            $SendIt->session = ffPageNumber::forgetShown((array)$SendIt->session, $presetName, $_SERVER);
+        }
         break;
     case 'OnBeforePageRender':
         if (!empty($SendIt->params['configId'])) {
