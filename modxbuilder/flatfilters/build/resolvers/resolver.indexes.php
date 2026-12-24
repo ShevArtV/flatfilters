@@ -31,6 +31,15 @@ if ($transport->xpdo && in_array(
     if ($configuration) {
         (new ffIndexTable($modx, (int)$configuration->get('id')))->rebuildModel();
     }
+    // Таблицы прежних версий: строковые колонки расширяются сразу, иначе до переиндексации
+    // записи с длинными значениями не сохраняются в индекс.
+    foreach ($modx->getIterator('ffConfiguration') as $configuration) {
+        $table = new ffIndexTable($modx, (int)$configuration->get('id'));
+        $filters = json_decode((string)$configuration->get('filters'), true);
+        if (is_array($filters) && $table->exists()) {
+            $table->widen($filters);
+        }
+    }
 }
 
 return true;

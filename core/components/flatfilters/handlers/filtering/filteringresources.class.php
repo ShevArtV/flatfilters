@@ -4,6 +4,7 @@ require_once 'filteringinterface.class.php';
 require_once MODX_CORE_PATH . 'components/flatfilters/ffLogger.class.php';
 require_once dirname(__DIR__, 2) . '/classes/request.class.php';
 require_once dirname(__DIR__, 2) . '/classes/html.class.php';
+require_once dirname(__DIR__, 2) . '/classes/pagenumber.class.php';
 require_once dirname(__DIR__, 2) . '/classes/privatefields.class.php';
 
 class FilteringResources implements FilteringInterface
@@ -27,6 +28,8 @@ class FilteringResources implements FilteringInterface
     protected int $limit;
     protected int $offset;
     protected int $page = 1;
+    /** @var callable|null */
+    protected $pageRule;
     /** @var ffLogger */
     protected $logger;
 
@@ -98,7 +101,10 @@ class FilteringResources implements FilteringInterface
                     );
                 }
             }
-            if (!$value) {
+            // Пустой вариант списка («все») приходит пустой строкой и выбором не считается
+            if (!$value || (is_array($value) && !array_filter($value, function ($v) {
+                return trim($v) !== '';
+            }))) {
                 continue;
             }
             if ($type === 'numrange') {
@@ -106,9 +112,29 @@ class FilteringResources implements FilteringInterface
                     is_numeric($value[0] ?? null) ? $value[0] + 0 : -PHP_INT_MAX,
                     is_numeric($value[1] ?? null) ? $value[1] + 0 : PHP_INT_MAX,
                 ];
+            } elseif (is_array($value)) {
+                $value = array_values(array_filter($value, function ($v) {
+                    return $v !== '';
+                }));
             }
             $this->values[$key] = $value;
         }
+    }
+
+    /**
+     * Правило, по которому остаётся страница из запроса: получает результат отбора без ids, возвращает bool.
+     * Без правила страница сбрасывается на первую при смене фильтров.
+     */
+    public function setPageRule(?callable $rule): void
+    {
+        $this->pageRule = $rule;
+    }
+
+    protected function setPage(bool $keep): void
+    {
+        $total = (int)($_SESSION['flatfilters'][$this->configData['id']][$this->totalVar] ?? 0);
+        $this->page = $keep ? min($this->page, ffPageNumber::last($total, $this->limit)) : 1;
+        $this->offset = ($this->page - 1) * $this->limit;
     }
 
     public function run(): array
@@ -127,18 +153,16 @@ class FilteringResources implements FilteringInterface
         //unset($this->properties['upd']);
 
         $_SESSION['flatfilters'][$this->configData['id']]['properties'] = array_merge(
-            $_SESSION['flatfilters'][$this->configData['id']]['properties'] ?: [],
+            $_SESSION['flatfilters'][$this->configData['id']]['properties'] ?? [],
             $this->properties
         );
         $getDisabled = 0;
         $rids = $_SESSION['flatfilters'][$this->configData['id']]['rids'] ?? '';
-        $sameQuery = ($_SESSION['flatfilters'][$this->configData['id']]['hash'] ?? null) === $hash && !$upd;
+        $shownHash = $_SESSION['flatfilters'][$this->configData['id']]['hash'] ?? null;
+        $sameQuery = $shownHash === $hash && !$upd;
         // список не поместился в сессию: это продолжение той же выборки, а не новая
         $resume = $sameQuery && !empty($_SESSION['flatfilters'][$this->configData['id']]['ridsSkipped']);
         if (!$rids || !$sameQuery) {
-            if (!$resume) {
-                $this->offset = 0;
-            }
             $rids = $this->filter();
 
             $this->modx->invokeEvent('ffOnAfterFilter', [
@@ -158,17 +182,19 @@ class FilteringResources implements FilteringInterface
             $getDisabled = $resume || !empty($this->properties['noDisabled']) ? 0 : 1;
         }
 
+        $output['resourcesProp'] = $this->resourcesProp;
+        $output['sortby'] = $this->outputSort();
+        // первый показ открывает страницу из запроса, смена фильтров возвращает на первую
+        $this->setPage($this->pageRule ? (bool)($this->pageRule)($output) : $shownHash === null || $sameQuery);
         if ($rids) {
             $output['ids'] = $this->getOutputIds($rids);
         }
 
         $time_end = microtime(true);
-        $output['resourcesProp'] = $this->resourcesProp;
-        $output['sortby'] = $this->outputSort();
         $_SESSION['flatfilters'][$this->configData['id']]['totalVar'] = $this->totalVar;
         $_SESSION['flatfilters'][$this->configData['id']]['totalTime'] = sprintf('TOTAL TIME %f sec.', $time_end - $time_start);
         $_SESSION['flatfilters'][$this->configData['id']]['getDisabled'] = $getDisabled;
-        $_SESSION['flatfilters'][$this->configData['id']]['currentPage'] = ($_SESSION['flatfilters'][$this->configData['id']]['hash'] !== $hash || $upd) ? 1 : $this->page;
+        $_SESSION['flatfilters'][$this->configData['id']]['currentPage'] = $this->page;
         $this->modx->setPlaceholder($this->totalVar, $_SESSION['flatfilters'][$this->configData['id']][$this->totalVar]);
 
         return $output;

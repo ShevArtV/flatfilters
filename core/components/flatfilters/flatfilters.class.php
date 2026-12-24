@@ -447,14 +447,26 @@ class FlatFilters
         setcookie('FlatFilters', json_encode($data), 0, '/');
     }
 
-    public function setPaginationParams(array $params)
+    /** @param SendIt|null $SendIt по его прошлому показу определяется, остаётся ли страница из запроса */
+    public function setPaginationParams(array $params, $SendIt = null)
     {
-        $result = $this->getFilterResult($params);
+        require_once __DIR__ . '/classes/pagenumber.class.php';
+        $rule = $SendIt === null ? null : function (array $result) use ($params, $SendIt): bool {
+            $shownHash = (string)($SendIt->session['hash'][$SendIt->presetName] ?? '');
+            return ffPageNumber::isKept($this->getOutputParams($params, $result), $shownHash);
+        };
+        $result = $this->getFilterResult($params, $rule);
         $getDisabled = $_SESSION['flatfilters'][$params['configId']]['getDisabled'];
 
         if ($getDisabled) {
             $_REQUEST['resultShowMethod'] = 'insert';
         }
+        return $this->getOutputParams($params, $result);
+    }
+
+    /** Параметры сниппета вывода по результату отбора. */
+    protected function getOutputParams(array $params, array $result): array
+    {
         $params[$result['resourcesProp']] = ($result['ids'] ?? '') ?: 9999999999999;
         // msProducts (miniShop2) не понимает FIELD-сортировку (даёт пустую выдачу),
         // но принимает sortby по колонкам. Порядок уже задан getOutputIds (ORDER BY),
@@ -478,7 +490,16 @@ class FlatFilters
         return $params;
     }
 
-    public function getFilterResult(array $params)
+    /** Номер в ответе — той страницы, список которой выведен (SendIt не проверяет отрицательный и пустую выдачу). */
+    public function setResponsePage(array $response, int $configId): array
+    {
+        $page = $_SESSION['flatfilters'][$configId]['currentPage'] ?? null;
+        if ($page && isset($response['currentPage'])) {
+            $response['currentPage'] = $page;
+        }
+        return $response;
+    }
+    public function getFilterResult(array $params, ?callable $pageRule = null)
     {
         $configId = $params['configId'];
         if (!$configId || !($config = $this->modx->getObject('ffConfiguration', $configId))) {
@@ -493,6 +514,10 @@ class FlatFilters
         $FF = $this->modx->getService('flatfilters', 'FlatFilters', MODX_CORE_PATH . 'components/flatfilters/');
         if (!$Filtering = $FF->loadClass($configData, 'filtering')) {
             return false;
+        }
+
+        if (method_exists($Filtering, 'setPageRule')) {
+            $Filtering->setPageRule($pageRule);
         }
 
         return $Filtering->run();

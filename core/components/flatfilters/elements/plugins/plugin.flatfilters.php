@@ -9,12 +9,13 @@ switch ($modx->event->name) {
         break;
     case 'OnBeforePageRender':
         if (!empty($SendIt->params['configId'])) {
-            $SendIt->params = $FF->setPaginationParams($SendIt->params);
+            $SendIt->params = $FF->setPaginationParams($SendIt->params, $SendIt);
         }
         break;
     case 'OnBeforeReturnResponse':
         if (!empty($SendIt->params['configId'])) {
             $SendIt->params = $FF->setResponseParams($SendIt->params);
+            $SendIt->response = $FF->setResponsePage($SendIt->response, (int)$SendIt->params['configId']);
         }
         break;
     case 'OnDocFormSave':
