@@ -26,7 +26,7 @@ export default function returnConfigs() {
             maxKey: 'ffMax'
         },
         MainHandler: {
-            pathToScripts: './modules/mainhandler.js?v=4',
+            pathToScripts: './modules/mainhandler.js?v=5',
             sendEvent: 'si:send:finish',
             beforeSendEvent: 'si:send:before',
             formSelector: '[data-ff-form]',

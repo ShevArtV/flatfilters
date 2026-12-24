@@ -251,10 +251,12 @@ export default class MainHandler {
   async sendResponse(preset) {
     if (!this.form) return;
     if (preset !== this.presets.disabling) {
+      // Выборка изменилась — начинаем с первой страницы. Первая загрузка («total»)
+      // выборку не меняет: номер из адреса остаётся.
+      if (preset === this.presets.filtering) {
+        this.resetPagination();
+      }
       this.setHistory();
-      // Фильтры изменились — начинаем с первой страницы, иначе в форме остаётся
-      // ffpage=N от пагинации, а сервер пересчитал выдачу с offset=0.
-      this.resetPagination();
     }
     const params = new FormData(this.form);
     // Нетронутый слайдер не должен фильтровать: его границы динамически сужаются под
@@ -277,6 +279,7 @@ export default class MainHandler {
     );
     if (pageInput) {
       pageInput.value = '1';
+      this.params.delete(pageInput.name);
     }
   }
 
